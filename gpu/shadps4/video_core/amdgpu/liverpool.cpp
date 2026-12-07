@@ -111,6 +111,15 @@ void Liverpool::Process(std::stop_token stoken) {
     if (clockid_t clock; pthread_getcpuclockid(pthread_self(), &clock) == 0) {
         Gow3Stats::gpu_thread_clock.store(static_cast<int>(clock));
     }
+    // gow3 (Linux): the game's ordinary threads run at a positive nice value on 8 threads or
+    // fewer (runtime_thread.c set_host_priority). This thread must stay at 0; one started from
+    // such a thread would inherit its value, which an unprivileged process cannot undo.
+    if (const int nice_value = getpriority(PRIO_PROCESS, 0); nice_value > 0) {
+        if (setpriority(PRIO_PROCESS, 0, 0) != 0) {
+            std::printf("GPU: command thread started at nice %d and cannot go back to 0\n",
+                        nice_value);
+        }
+    }
 #else
     Gow3Stats::gpu_thread_id.store(GetCurrentThreadId());
     // gow3: on CPUs with 8 threads or fewer the game's job threads compete with this one, the

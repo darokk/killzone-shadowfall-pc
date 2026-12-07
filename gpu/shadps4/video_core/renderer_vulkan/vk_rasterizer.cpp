@@ -535,8 +535,15 @@ bool Rasterizer::DrawPipeWanted() {
     // Killzone: off by default. Its chapter 2 cinematic made the draw recording thread and the
     // GPU command thread open/close rendering concurrently (a packet the pipeline does not
     // drain for), crashing the NVIDIA driver; with the pipeline off it plays at 60 FPS.
-    // GOW3_DRAW_PIPE=1 turns it back on (God of War III measured +18-19% with it).
+    // GOW3_DRAW_PIPE=1 turns it back on (God of War III measured +18-19% with it). The Windows
+    // launcher has set it on by default on every GPU since the drain fix of 0.2.5 (Killzone:
+    // ~+20% in heavy scenes). Linux (Steam Deck): on with 8 hardware threads or more, the same
+    // default, so runs without the launcher (run.sh, tests) get it too.
+#ifdef _WIN32
     return false;
+#else
+    return Gow3Threads::Available() >= 8;
+#endif
 }
 
 bool Rasterizer::UseDrawPipe() const {

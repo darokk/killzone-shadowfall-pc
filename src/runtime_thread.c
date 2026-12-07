@@ -20,6 +20,7 @@
 #else
 #include <sys/syscall.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <asm/prctl.h>
 #endif
 #define ERR(n) ((int32_t)(UINT32_C(0x80020000)|(n)))
@@ -252,15 +253,53 @@ static void set_host_name(const char *name) {
  * SceFios I/O, TempData) run above normal on the host, so audio and streaming keep up on CPUs
  * with few threads (SpartanPort 4b843a7). GOW3_THREAD_PRIORITIES=0: all at normal priority. */
 enum { HIGH_GUEST_PRIO = 400 };
+#ifndef _WIN32
+/* Hardware threads this process may run on (its affinity mask, so `taskset` emulates a Deck). */
+static long available_cpus(void) {
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (!sched_getaffinity(0,sizeof(set),&set)) return CPU_COUNT(&set);
+    return sysconf(_SC_NPROCESSORS_ONLN);
+}
+#endif
 static void set_host_priority(const char *name,int guest_prio) {
     static int enabled=-1;
     if (enabled<0) { const char *v=getenv("GOW3_THREAD_PRIORITIES"); enabled=!v || v[0]!='0'; }
-    if (!enabled || guest_prio>=HIGH_GUEST_PRIO) return;
+    if (!enabled) return;
 #ifdef _WIN32
+    if (guest_prio>=HIGH_GUEST_PRIO) return;
     if (!SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL))
         printf("Runtime: cannot raise the priority of '%s' (%lu)\n",name,GetLastError());
 #else
-    (void)name; /* raising needs CAP_SYS_NICE on Linux */
+    /* Raising a priority needs CAP_SYS_NICE (RLIMIT_NICE is 0 on SteamOS), so Linux makes the
+     * same order the other way round: on 8 hardware threads or fewer (the Steam Deck), the
+     * game's ordinary threads run at nice GOW3_GUEST_NICE (default 2, 0 = off) while the GPU
+     * command, recording and copy threads and the high priority guest threads stay at 0. As on
+     * Windows (the GPU command thread above normal there), the port's bottleneck thread then
+     * wins when the game's job threads compete with it. A new thread starts at its creator's
+     * nice value and an unprivileged one cannot go back down: that case is reported. */
+    static int nice_value=-1;
+    if (nice_value<0) {
+        const char *v=getenv("GOW3_GUEST_NICE");
+        long n=v && v[0] ? strtol(v,NULL,10) : 2;
+        n=n<0 ? 0 : n>19 ? 19 : n;
+        const long cpus=available_cpus();
+        nice_value=cpus<=8 ? (int)n : 0;
+        if (nice_value)
+            printf("Runtime: ordinary guest threads at nice %d (%ld hardware threads, GOW3_GUEST_NICE)\n",
+                   nice_value,cpus);
+    }
+    if (!nice_value) return;
+    const id_t tid=(id_t)syscall(SYS_gettid);
+    errno=0;
+    const int current=getpriority(PRIO_PROCESS,tid);
+    if (errno) return;
+    if (guest_prio>=HIGH_GUEST_PRIO) {
+        if (current<nice_value) setpriority(PRIO_PROCESS,tid,nice_value);
+    } else if (current>0 && setpriority(PRIO_PROCESS,tid,0)) {
+        printf("Runtime: '%s' (PS4 priority %d) started at nice %d and cannot go back to 0\n",
+               name,guest_prio,current);
+    }
 #endif
 }
 #ifdef _WIN32
