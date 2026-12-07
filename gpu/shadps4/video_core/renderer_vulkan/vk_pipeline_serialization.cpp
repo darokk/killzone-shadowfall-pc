@@ -16,6 +16,8 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <psapi.h>
+#else
+#include <sys/resource.h>
 #endif
 #include "shader_recompiler/recompiler_toggles.h"
 #include "common/serdes.h"
@@ -1084,13 +1086,20 @@ void PipelineCache::WarmUp(const std::function<void(u32, u32, const char*)>& pro
     }
     // gow3: peak memory of the whole process (runtime and driver included), to judge whether
     // GOW3_PRECOMPILE fits on smaller PCs.
+#ifdef _WIN32
     PROCESS_MEMORY_COUNTERS memory{.cb = sizeof(memory)};
     K32GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory));
+    const double peak_mib = memory.PeakWorkingSetSize / 1048576.0;
+#else
+    rusage usage{};
+    getrusage(RUSAGE_SELF, &usage);
+    const double peak_mib = usage.ru_maxrss / 1024.0; // ru_maxrss is in KiB on Linux
+#endif
     std::printf("Pipeline warm-up: %u of %u pipelines in %.2f s (%u threads), peak process memory "
                 "%.0f MiB\n",
                 num_pipelines, num_total_pipelines,
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(),
-                warmup_threads, memory.PeakWorkingSetSize / 1048576.0);
+                warmup_threads, peak_mib);
     LOG_INFO(Render, "Preloaded {} pipelines", num_pipelines);
     ReportPipelineBinaryCache();
     if (num_total_pipelines > num_pipelines) {
