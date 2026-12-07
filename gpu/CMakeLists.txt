@@ -13,9 +13,15 @@ add_compile_options(-fno-omit-frame-pointer)
 
 # gow3: link-time optimization (GOW3_LTO, default on) and profile-guided optimization
 # (GOW3_PGO: off, generate = instrumented build writing into GOW3_PGO_DIR, use = build with that
-# profile). Covers gow3gpu and the static libraries linked into it. No -march: the same build
-# runs on the Steam Deck.
+# profile). Covers gow3gpu and the static libraries linked into it. No -march by default: the
+# same build runs on any x86-64 CPU. GOW3_CPU targets one CPU (build.sh GOW3_CPU=deck: znver2,
+# the Steam Deck's Zen 2 with AVX2/FMA and its scheduling model); such a build does not start on
+# CPUs without that instruction set.
 option(GOW3_LTO "Link-time optimization of gow3gpu" ON)
+set(GOW3_CPU "" CACHE STRING "Target CPU for -march/-mtune (empty: generic x86-64)")
+if (GOW3_CPU)
+    add_compile_options(-march=${GOW3_CPU} -mtune=${GOW3_CPU})
+endif()
 set(GOW3_PGO "off" CACHE STRING "Profile-guided optimization: off, generate, use")
 set(GOW3_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../pgo" CACHE PATH "Profile directory")
 if (GOW3_LTO)
