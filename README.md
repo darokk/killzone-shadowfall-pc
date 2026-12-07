@@ -338,7 +338,18 @@ keyboard, mouse and controller mapping · FOV · quick links to saves, screensho
 - **Version 01.81 is required** in every region (base game or its update).
 - Saves are shared between regions: switching keeps them. No folder renaming or `param.sfo` edits.
 
-## 🐧 Linux and Steam Deck (Proton, not tested by us)
+## 🐧 Linux and Steam Deck
+
+### Native Steam Deck build (experimental, `steam-deck` branch)
+
+A native SteamOS build without Proton: `GOW3_CPU=deck bash build.sh` on Ubuntu 24.04
+(dependencies: `packaging/linux/ci-deps.sh`), then `bash packaging/deck/build.sh` makes
+`dist/KillzoneShadowFall-Deck-<version>.tar.gz`. Installing and playing it:
+[packaging/deck/README-Deck.md](packaging/deck/README-Deck.md). Profile-guided optimisation from
+Deck play sessions: `tools/deck_pgo.sh`. It starts and passes its CPU and Vulkan checks on a Steam
+Deck, but has not been played through there yet.
+
+### Proton (not tested by us)
 
 1. Add **Killzone Shadow Fall.exe** to Steam as a *non-Steam game*.
 2. *Properties → Compatibility*: force Proton Experimental or GE-Proton.

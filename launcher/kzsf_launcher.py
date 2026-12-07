@@ -1256,7 +1256,8 @@ class Launcher:
         self.build()
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.update_info = None
-        if self.settings.get('check_updates', True):
+        # The releases it installs are the Windows zips: Linux and Steam Deck builds update by hand.
+        if WINDOWS and self.settings.get('check_updates', True):
             self.check_updates(quiet=True)
         if kzsf_update.failed_update(UPDATE_DIR):
             root.after(500, lambda: self.messagebox.showwarning('Killzone Shadow Fall', tr('update_previous_failed'),
@@ -2297,6 +2298,8 @@ class Launcher:
 
     def check_updates(self, quiet):
         """Asks GitHub for a newer release in the background; quiet: no message when none or offline."""
+        if not WINDOWS:  # the releases are Windows zips; installing one would replace a Linux build
+            return
         def work():
             try:
                 # KZSF_UPDATE_AS_VERSION: test the update flow from an older version number.
