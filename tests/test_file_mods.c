@@ -22,7 +22,9 @@ int main(void) {
     char target[512]; assert(_fullpath(target,source,sizeof(target)));
     assert(CreateSymbolicLinkA(link,target,SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE));
 #else
-    assert(!symlink(source,link));
+    /* Absolute target, as on Windows: a relative one resolves from the link's own directory. */
+    char target[PATH_MAX]; assert(realpath(source,target));
+    assert(!symlink(target,link));
 #endif
     runtime_file_configure(game,user);
     for (int i=0;i<3;++i) {
